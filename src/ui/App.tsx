@@ -148,7 +148,7 @@ export default function App() {
     <nav className="bottom-nav">{navItems.map(([id, Icon, label]) => <button key={id} className={tab === id ? 'active' : ''} onClick={() => currentTab(id as Tab)}><Icon size={19}/><span>{label}</span></button>)}</nav>
     {editor && <Editor key={editor.id} song={editor} settings={settings} existingTags={[...new Set(songs.flatMap(song => song.tags ?? []))]} onClose={() => setEditor(null)} onSave={saveSong} onSettings={updateSettings}/>}
     {importItems && <ImportReview items={importItems} songs={songs} onClose={() => setImportItems(null)} onImport={finishImport}/>}
-    {performance && <Performance key={performance.song.id} song={performance.song} keyOverride={performance.key} queue={performance.queue} settings={settings} onSettings={updateSettings} onClose={() => setPerformance(null)} onQueueIndex={(song, key) => setPerformance(current => current ? { ...current, song, key } : null)}/>}
+    {performance && <Performance key={performance.song.id} song={performance.song} keyOverride={performance.key} queue={performance.queue} settings={settings} onSettings={updateSettings} onClose={() => setPerformance(null)} onEdit={song => { setPerformance(null); setEditor(song) }} onQueueIndex={(song, key) => setPerformance(current => current ? { ...current, song, key } : null)}/>}
     {toast && <div className="toast"><ShieldCheck size={16}/>{toast}</div>}
   </div>
 }
