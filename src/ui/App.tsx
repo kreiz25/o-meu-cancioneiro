@@ -11,6 +11,7 @@ import Library from './Library'
 import ImportReview, { readChordProFiles, type ImportItem } from './ImportReview'
 import Metronome from './Metronome'
 import Performance from './Performance'
+import RepertoirePrint, { type PrintSong } from './RepertoirePrint'
 import Repertoires from './Repertoires'
 import SettingsPage from './Settings'
 
@@ -25,6 +26,7 @@ export default function App() {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS)
   const [editor, setEditor] = useState<Song | null>(null)
   const [performance, setPerformance] = useState<Performing | null>(null)
+  const [printRepertoire, setPrintRepertoire] = useState<{ name: string; songs: PrintSong[] } | null>(null)
   const [importItems, setImportItems] = useState<ImportItem[] | null>(null)
   const [toast, setToast] = useState('')
   const [persisted, setPersisted] = useState<boolean | null>(null)
@@ -53,6 +55,12 @@ export default function App() {
     return () => window.removeEventListener('beforeinstallprompt', install)
   }, [refresh])
   useEffect(() => { if (!toast) return; const timer = window.setTimeout(() => setToast(''), 3500); return () => clearTimeout(timer) }, [toast])
+  useEffect(() => {
+    if (!printRepertoire) return
+    const closePrint = () => setPrintRepertoire(null)
+    window.addEventListener('afterprint', closePrint)
+    return () => window.removeEventListener('afterprint', closePrint)
+  }, [printRepertoire])
 
   const updateSettings = async (value: AppSettings) => { setSettings(value); await db.settings.put(value) }
   const saveSong = async (song: Song) => { await db.songs.put(song); await refresh(); setEditor(null); setToast('Canción gardada neste dispositivo.') }
@@ -131,6 +139,11 @@ export default function App() {
   }
 
   const showPerformance = (song: Song, key: string, queue?: Performing['queue']) => setPerformance({ song, key, queue })
+  const printFullRepertoire = (name: string, items: PrintSong[]) => {
+    if (!items.length) return
+    setPrintRepertoire({ name, songs: items })
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => window.print()))
+  }
   const currentTab = (id: Tab) => { setTab(id); setEditor(null); setPerformance(null) }
 
   return <div className="app-shell">
@@ -140,7 +153,7 @@ export default function App() {
         {loadError && <div className="error-banner">Non se abriu a base local: {loadError}</div>}
         {tab === 'home' && <Home songs={songs} repertoires={repertoires} onNew={createSong} onSongs={() => setTab('songs')} onView={song => showPerformance(song, '')}/>}
         {tab === 'songs' && <Library songs={songs} onEdit={editSong} onView={song => showPerformance(song, '')} onNew={createSong} onImport={openImporter} onDelete={song => void deleteSong(song)} onExportSong={exportSong} onExportMany={items => exportMany(items)}/>}
-        {tab === 'repertoires' && <Repertoires repertoires={repertoires} songs={songs} entries={entries} onSave={saveRepertoire} onDelete={deleteRepertoire} onEntries={saveEntries} onPerform={showPerformance} onExport={exportMany}/>}
+        {tab === 'repertoires' && <Repertoires repertoires={repertoires} songs={songs} entries={entries} onSave={saveRepertoire} onDelete={deleteRepertoire} onEntries={saveEntries} onPerform={showPerformance} onExport={exportMany} onPrint={printFullRepertoire}/>}
         {tab === 'metronome' && <Metronome settings={settings} onSettings={updateSettings}/>}
         {tab === 'settings' && <SettingsPage songs={songs} repertoires={repertoires} entries={entries} settings={settings} persisted={persisted} onRefresh={refresh} onSettings={updateSettings} onClearSongs={clearSongs}/>}
       </main>
@@ -149,6 +162,7 @@ export default function App() {
     {editor && <Editor key={editor.id} song={editor} settings={settings} existingTags={[...new Set(songs.flatMap(song => song.tags ?? []))]} onClose={() => setEditor(null)} onSave={saveSong} onSettings={updateSettings}/>}
     {importItems && <ImportReview items={importItems} songs={songs} onClose={() => setImportItems(null)} onImport={finishImport}/>}
     {performance && <Performance key={performance.song.id} song={performance.song} keyOverride={performance.key} queue={performance.queue} settings={settings} onSettings={updateSettings} onClose={() => setPerformance(null)} onEdit={song => { setPerformance(null); setEditor(song) }} onQueueIndex={(song, key) => setPerformance(current => current ? { ...current, song, key } : null)}/>}
+    {printRepertoire && <RepertoirePrint name={printRepertoire.name} songs={printRepertoire.songs}/>}
     {toast && <div className="toast"><ShieldCheck size={16}/>{toast}</div>}
   </div>
 }

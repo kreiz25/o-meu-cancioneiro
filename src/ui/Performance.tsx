@@ -89,7 +89,7 @@ export default function Performance({ song, keyOverride, queue, settings, onSett
   </div>
 }
 
-function ChordLine({ line, size, offset, flatStyle, maxColumns }: { line: SongLine; size: number; offset: number; flatStyle?: boolean; maxColumns: number }) {
+export function ChordLine({ line, size, offset, flatStyle, maxColumns }: { line: SongLine; size: number; offset: number; flatStyle?: boolean; maxColumns: number }) {
   const model = useMemo(() => {
     let lyric = ''
     const chords: { at: number; value: string }[] = []
