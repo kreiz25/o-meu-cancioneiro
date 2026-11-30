@@ -70,12 +70,12 @@ function ChordLine({ line, size, offset, flatStyle, maxColumns }: { line: SongLi
       else if (event.kind === 'chord') chords.push({ at: Array.from(lyric).length, value: transposeChord(event.symbol, offset, flatStyle) })
       else { const visibleText = displayDirective(event.value); if (visibleText) directives.push(visibleText) }
     }
-    return { lyric, chords, directives }
+    return { lyric, chords, directives, blankLine: line.events.length === 0 || line.events.every(event => event.kind === 'text' && !event.value.trim()) }
   }, [line, offset, flatStyle])
   const chordReserve = Math.max(0, ...model.chords.map(chord => Array.from(chord.value).length))
   const lineColumns = Number.isFinite(maxColumns) ? Math.max(8, maxColumns - chordReserve) : maxColumns
   const rows = useMemo(() => splitAlignedLine(model.lyric, model.chords, lineColumns), [model, lineColumns])
-  if (!model.lyric && model.chords.length === 0 && model.directives.length === 0) return null
+  if (!model.lyric.trim() && model.chords.length === 0 && model.directives.length === 0) return model.blankLine ? <div className="chord-line blank-chord-line" aria-hidden="true"/> : null
   return <div className="chord-line" style={{ '--line-size': `${size}px` } as React.CSSProperties}>
     {rows.map((row, index) => <div className="chord-line-row" key={`${row.start}-${index}`}><div className="chord-track">{row.chords.map((chord, i) => <span className="aligned-chord" key={`${chord.at}-${i}`} style={{ left: `${chord.at}ch` }}>{chord.value}</span>)}</div><div className="performance-lyric">{row.text || '\u00a0'}</div></div>)}
     {model.directives.map((directive, i) => <span className="performance-directive" key={i}>{directive}</span>)}
