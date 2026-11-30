@@ -11,6 +11,7 @@ export default function Performance({ song, keyOverride, queue, settings, onSett
   const [scrolling, setScrolling] = useState(false)
   const [autoZoom, setAutoZoom] = useState(true)
   const [lineWidth, setLineWidth] = useState(0)
+  const [printFontSize, setPrintFontSize] = useState<number | null>(null)
   const scroll = useRef<HTMLDivElement>(null)
   const sheet = useRef<HTMLElement>(null)
   const wake = useRef<WakeLockSentinel | null>(null)
@@ -49,10 +50,38 @@ export default function Performance({ song, keyOverride, queue, settings, onSett
     observer.observe(element)
     return () => observer.disconnect()
   }, [song.id])
+  useEffect(() => {
+    const resetPrintSize = () => setPrintFontSize(null)
+    window.addEventListener('afterprint', resetPrintSize)
+    return () => window.removeEventListener('afterprint', resetPrintSize)
+  }, [])
   const maxColumns = autoZoom && lineWidth > 0 ? Math.max(8, Math.floor(lineWidth / (settings.fontSize * 0.62)) - 2) : Infinity
+  const preparePrint = () => {
+    const element = sheet.current
+    const rows = [...(element?.querySelectorAll<HTMLElement>('.chord-line-row') ?? [])]
+    const blankRows = element?.querySelectorAll('.blank-chord-line').length ?? 0
+    const sections = element?.querySelectorAll('.performance-section').length ?? 0
+    let widestLine = 1
+    for (const row of rows) {
+      const lyric = row.querySelector('.performance-lyric')?.textContent ?? ''
+      widestLine = Math.max(widestLine, Array.from(lyric).length)
+      for (const chord of row.querySelectorAll<HTMLElement>('.aligned-chord')) {
+        const position = Number.parseFloat(chord.style.left) || 0
+        widestLine = Math.max(widestLine, position + Array.from(chord.textContent ?? '').length)
+      }
+    }
+    const lineCount = Math.max(1, rows.length)
+    const pageHeight = (297 - 16) * 2.835 * 0.95
+    const heightFit = (pages: number) => Math.max(5, (pages * pageHeight - 52 - sections * 13 - blankRows * 10 - lineCount * 2) / (lineCount * 1.77))
+    const widthFit = (210 - 16) * 2.835 * 0.9 / (widestLine * 0.62)
+    const onePageSize = Math.min(28, widthFit, heightFit(1))
+    const pageFit = onePageSize >= 9 ? onePageSize : Math.min(28, widthFit, heightFit(2))
+    setPrintFontSize(Math.max(5, pageFit))
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => window.print()))
+  }
 
-  return <div className="performance-screen"><header className="performance-toolbar"><button className="icon-button" onClick={onClose} aria-label="Pechar"><X/></button><div className="performance-actions"><button className="secondary-button toolbar-icon" onClick={() => setOffset(value => value - 1)} aria-label="Baixar un semitón" title="Baixar un semitón"><Minus size={17}/></button><span className="performance-key" title={`Tonalidade ${shownKey || 'descoñecida'}`}>{shownKey || '?'}</span><button className="secondary-button toolbar-icon" onClick={() => setOffset(value => value + 1)} aria-label="Subir un semitón" title="Subir un semitón"><Plus size={17}/></button><button className={scrolling ? 'secondary-button toolbar-icon active' : 'secondary-button toolbar-icon'} onClick={() => setScrolling(value => !value)} aria-label={scrolling ? 'Parar desprazamento automático' : 'Iniciar desprazamento automático'} title={scrolling ? 'Parar desprazamento' : 'Desprazamento automático'}><ScrollText size={17}/></button><button className={autoZoom ? 'secondary-button toolbar-icon auto-zoom-active' : 'secondary-button toolbar-icon'} onClick={() => setAutoZoom(value => !value)} aria-label={autoZoom ? 'Desactivar axuste automático ao ancho' : 'Activar axuste automático ao ancho'} title={autoZoom ? 'Axuste automático activado' : 'Axuste automático desactivado'}><ScanText size={17}/></button><button className="secondary-button toolbar-icon" onClick={() => onEdit(song)} aria-label="Editar canción" title="Editar canción"><Pencil size={16}/></button><button className="secondary-button toolbar-icon print-button" onClick={() => window.print()} aria-label="Exportar PDF ou imprimir" title="PDF / Imprimir"><Printer size={17}/></button><button className="secondary-button font-size-button" onClick={() => void onSettings({ ...settings, fontSize: Math.max(16, settings.fontSize - 1) })} aria-label="Diminuír tamaño do texto">A−</button><button className="secondary-button font-size-button" onClick={() => void onSettings({ ...settings, fontSize: Math.min(36, settings.fontSize + 1) })} aria-label="Aumentar tamaño do texto">A+</button></div></header>
-    <div className="performance-scroll" ref={scroll}><article className="performance-sheet" ref={sheet}><div className="performance-song-heading"><span className="eyebrow">{song.originalKey ? `TONALIDADE ORIXINAL ${song.originalKey}` : 'CANCIÓN'}</span><h1>{song.title}</h1>{song.subtitle && <h2>{song.subtitle}</h2>}{song.artist && <p>{song.artist}</p>}<div className="performance-meta">{shownKey && <span>Key <b>{shownKey}</b></span>}{song.capo > 0 && <span>Capo <b>{song.capo}</b></span>}{song.tempo && <span>Tempo <b>{song.tempo} BPM</b></span>}</div></div>
+  return <div className="performance-screen"><header className="performance-toolbar"><button className="icon-button" onClick={onClose} aria-label="Pechar"><X/></button><div className="performance-actions"><button className="secondary-button toolbar-icon" onClick={() => setOffset(value => value - 1)} aria-label="Baixar un semitón" title="Baixar un semitón"><Minus size={17}/></button><span className="performance-key" title={`Tonalidade ${shownKey || 'descoñecida'}`}>{shownKey || '?'}</span><button className="secondary-button toolbar-icon" onClick={() => setOffset(value => value + 1)} aria-label="Subir un semitón" title="Subir un semitón"><Plus size={17}/></button><button className={scrolling ? 'secondary-button toolbar-icon active' : 'secondary-button toolbar-icon'} onClick={() => setScrolling(value => !value)} aria-label={scrolling ? 'Parar desprazamento automático' : 'Iniciar desprazamento automático'} title={scrolling ? 'Parar desprazamento' : 'Desprazamento automático'}><ScrollText size={17}/></button><button className={autoZoom ? 'secondary-button toolbar-icon auto-zoom-active' : 'secondary-button toolbar-icon'} onClick={() => setAutoZoom(value => !value)} aria-label={autoZoom ? 'Desactivar axuste automático ao ancho' : 'Activar axuste automático ao ancho'} title={autoZoom ? 'Axuste automático activado' : 'Axuste automático desactivado'}><ScanText size={17}/></button><button className="secondary-button toolbar-icon" onClick={() => onEdit(song)} aria-label="Editar canción" title="Editar canción"><Pencil size={16}/></button><button className="secondary-button toolbar-icon print-button" onClick={preparePrint} aria-label="Exportar PDF ou imprimir" title="PDF / Imprimir"><Printer size={17}/></button><button className="secondary-button font-size-button" onClick={() => void onSettings({ ...settings, fontSize: Math.max(16, settings.fontSize - 1) })} aria-label="Diminuír tamaño do texto">A−</button><button className="secondary-button font-size-button" onClick={() => void onSettings({ ...settings, fontSize: Math.min(36, settings.fontSize + 1) })} aria-label="Aumentar tamaño do texto">A+</button></div></header>
+    <div className="performance-scroll" ref={scroll}><article className="performance-sheet" ref={sheet} style={{ '--print-font-size': `${printFontSize ?? 9}pt` } as React.CSSProperties}><div className="performance-song-heading"><span className="eyebrow">{song.originalKey ? `TONALIDADE ORIXINAL ${song.originalKey}` : 'CANCIÓN'}</span><h1>{song.title}</h1>{song.subtitle && <h2>{song.subtitle}</h2>}{song.artist && <p>{song.artist}</p>}<div className="performance-meta">{shownKey && <span>Key <b>{shownKey}</b></span>}{song.capo > 0 && <span>Capo <b>{song.capo}</b></span>}{song.tempo && <span>Tempo <b>{song.tempo} BPM</b></span>}</div></div>
       {song.document.sections.map(section => <section className="performance-section" key={section.id}>{section.kind !== 'verse' && <h3>{({ chorus: 'Retrouso', bridge: 'Ponte', intro: 'Introdución', outro: 'Final', other: 'Sección', verse: 'Estrofa' })[section.kind]}</h3>}{section.lines.map(line => <ChordLine key={line.id} line={line} size={settings.fontSize} offset={totalOffset} flatStyle={chordStyle} maxColumns={maxColumns}/>)}</section>)}
       {song.notes && <details className="performance-notes"><summary>Notas persoais</summary><p>{song.notes}</p></details>}
     </article></div>
