@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
-import { BookHeart, BookOpen, Download, Guitar, House, ListMusic, Music2, Plus, Settings as SettingsIcon, ShieldCheck } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { BookHeart, BookOpen, Download, Guitar, House, ListMusic, Music2, Plus, Search, Settings as SettingsIcon, ShieldCheck, X } from 'lucide-react'
 import { db, requestPersistentStorage } from '../db'
 import { DEFAULT_SETTINGS, type AppSettings, type Repertoire, type RepertoireEntry, type Song } from '../types'
 import { editorTextToDocument, exportChordPro } from '../domain/chordpro'
 import { cleanTags } from '../domain/tags'
+import { songMatchesQuery } from '../domain/search'
 import { createStoredZip } from '../services/archive'
 import Editor from './Editor'
 import Library from './Library'
@@ -153,12 +154,16 @@ export default function App() {
 }
 
 function Home({ songs, repertoires, onNew, onSongs, onView }: { songs: Song[]; repertoires: Repertoire[]; onNew: () => void; onSongs: () => void; onView: (song: Song) => void }) {
+  const [query, setQuery] = useState('')
+  const matchingSongs = useMemo(() => songs.filter(song => songMatchesQuery(song, query)), [songs, query])
+  const searchResults = matchingSongs.slice(0, 8)
   const favorites = songs.filter(song => song.favorite).slice(0, 3)
-  const recent = [...songs].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 4)
-  return <section className="home-page"><div className="home-intro"><span className="eyebrow">O TEU CANCIONEIRO PERSOAL</span><h1>A música,<br/><em>sempre a man.</em></h1><p>As túas cancións e acordes, gardados neste dispositivo.</p><div className="home-actions"><button className="primary-button" onClick={onNew}><Plus size={17}/> Nova canción</button><button className="secondary-button" onClick={onSongs}><BookOpen size={17}/> Abrir cancioneiro</button></div></div>
+  return <section className="home-page">
+    <label className="search-field home-search"><Search size={19}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar cancións por título, artista ou letra" aria-label="Buscar cancións por título, artista ou letra"/>{query && <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca"><X size={16}/></button>}</label>
+    {query && <section className="home-section home-search-results" aria-live="polite"><div className="section-header"><h2>Resultados ({matchingSongs.length})</h2><button className="text-button" onClick={onSongs}>Ver cancioneiro</button></div>{searchResults.length ? <><div className="home-song-list">{searchResults.map(song => <button key={song.id} onClick={() => onView(song)}><span><b>{song.title}</b><small>{song.artist || 'Artista descoñecido'}</small></span><span className="key-badge">{song.originalKey || '—'}</span></button>)}</div>{matchingSongs.length > searchResults.length && <button className="text-button" onClick={onSongs}>Ver os {matchingSongs.length} resultados no cancioneiro</button>}</> : <p className="home-empty">Non hai cancións que coincidan coa busca.</p>}</section>}
+    <div className="home-intro"><span className="eyebrow">O TEU CANCIONEIRO PERSOAL</span><h1>A música,<br/><em>sempre a man.</em></h1><p>As túas cancións e acordes, gardados neste dispositivo.</p><div className="home-actions"><button className="primary-button" onClick={onNew}><Plus size={17}/> Nova canción</button><button className="secondary-button" onClick={onSongs}><BookOpen size={17}/> Abrir cancioneiro</button></div></div>
     <div className="home-stats"><article><b>{songs.length}</b><span>cancións</span></article><article><b>{repertoires.length}</b><span>repertorios</span></article><article><b>{songs.reduce((sum, song) => sum + new Set(song.document.sections.flatMap(s => s.lines.flatMap(line => line.events.flatMap(event => event.kind === 'chord' ? [event.symbol] : [])))).size, 0)}</b><span>acordes</span></article></div>
     {favorites.length > 0 && <section className="home-section"><div className="section-header"><div><span className="eyebrow">AS TÚAS FAVORITAS</span><h2>Para volver tocar</h2></div><BookHeart size={20}/></div><div className="home-song-list">{favorites.map(song => <button key={song.id} onClick={() => onView(song)}><span><b>{song.title}</b><small>{song.artist}</small></span><span className="key-badge">{song.originalKey || '—'}</span></button>)}</div></section>}
-    <section className="home-section"><div className="section-header"><div><span className="eyebrow">RECENTES</span><h2>Últimas cancións</h2></div><button className="text-button" onClick={onSongs}>Ver todo</button></div>{recent.length ? <div className="home-song-list">{recent.map(song => <button key={song.id} onClick={() => onView(song)}><span><b>{song.title}</b><small>{song.artist || 'Artista descoñecido'}</small></span><span className="key-badge">{song.originalKey || '—'}</span></button>)}</div> : <div className="home-empty"><Music2 size={24}/><p>Importa a túa colección ChordPro ou crea a primeira canción.</p><button className="text-button" onClick={onSongs}>Ir ao cancioneiro</button></div>}</section>
     <footer className="privacy-footer"><ShieldCheck size={17}/> A base está neste navegador. Usa Axustes para exportar unha copia e pasala ao Mac ou ao iPhone.</footer>
   </section>
 }
