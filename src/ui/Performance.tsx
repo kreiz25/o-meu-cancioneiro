@@ -68,13 +68,14 @@ function ChordLine({ line, size, offset, flatStyle, maxColumns }: { line: SongLi
     for (const event of line.events) {
       if (event.kind === 'text') lyric += event.value
       else if (event.kind === 'chord') chords.push({ at: Array.from(lyric).length, value: transposeChord(event.symbol, offset, flatStyle) })
-      else directives.push(event.value)
+      else { const visibleText = displayDirective(event.value); if (visibleText) directives.push(visibleText) }
     }
     return { lyric, chords, directives }
   }, [line, offset, flatStyle])
   const chordReserve = Math.max(0, ...model.chords.map(chord => Array.from(chord.value).length))
   const lineColumns = Number.isFinite(maxColumns) ? Math.max(8, maxColumns - chordReserve) : maxColumns
   const rows = useMemo(() => splitAlignedLine(model.lyric, model.chords, lineColumns), [model, lineColumns])
+  if (!model.lyric && model.chords.length === 0 && model.directives.length === 0) return null
   return <div className="chord-line" style={{ '--line-size': `${size}px` } as React.CSSProperties}>
     {rows.map((row, index) => <div className="chord-line-row" key={`${row.start}-${index}`}><div className="chord-track">{row.chords.map((chord, i) => <span className="aligned-chord" key={`${chord.at}-${i}`} style={{ left: `${chord.at}ch` }}>{chord.value}</span>)}</div><div className="performance-lyric">{row.text || '\u00a0'}</div></div>)}
     {model.directives.map((directive, i) => <span className="performance-directive" key={i}>{directive}</span>)}
@@ -103,4 +104,12 @@ function splitAlignedLine(lyric: string, chords: { at: number; value: string }[]
     rows[row].chords.push({ ...chord, at: chord.at - rows[row].start })
   }
   return rows.map(({ start, text, chords: rowChords }) => ({ start, text, chords: rowChords }))
+}
+
+function displayDirective(value: string): string | null {
+  const match = /^\{\s*([^}:]+)(?::([\s\S]*?))?\s*\}$/.exec(value.trim())
+  if (!match) return null
+  const name = match[1].trim().toLowerCase()
+  if (name === 'comment' || name === 'comment_italic' || name === 'comment_box') return (match[2] ?? '').trim() || null
+  return null
 }
