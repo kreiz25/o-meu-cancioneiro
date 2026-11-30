@@ -142,7 +142,6 @@ export default function App() {
   const printFullRepertoire = (name: string, items: PrintSong[]) => {
     if (!items.length) return
     setPrintRepertoire({ name, songs: items })
-    window.requestAnimationFrame(() => window.requestAnimationFrame(() => window.print()))
   }
   const currentTab = (id: Tab) => { setTab(id); setEditor(null); setPerformance(null) }
 

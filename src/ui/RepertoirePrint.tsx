@@ -1,11 +1,21 @@
-import { ChordLine } from './Performance'
+import { useLayoutEffect, useRef } from 'react'
+import { calculatePrintFontSize, ChordLine } from './Performance'
 import { intervalBetweenKeys, prefersFlats } from '../domain/music'
 import type { Song } from '../types'
 
 export type PrintSong = { song: Song; key: string }
 
 export default function RepertoirePrint({ name, songs }: { name: string; songs: PrintSong[] }) {
-  return <div className="repertoire-print-screen" aria-hidden="true">
+  const root = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    for (const sheet of root.current?.querySelectorAll<HTMLElement>('.repertoire-print-song') ?? []) {
+      sheet.style.setProperty('--print-font-size', `${calculatePrintFontSize(sheet)}pt`)
+    }
+    const frame = requestAnimationFrame(() => requestAnimationFrame(() => window.print()))
+    return () => cancelAnimationFrame(frame)
+  }, [])
+
+  return <div className="repertoire-print-screen" aria-hidden="true" ref={root}>
     <header className="repertoire-print-heading"><span>O MEU CANCIONEIRO · REPERTORIO</span><h1>{name}</h1><p>{songs.length} {songs.length === 1 ? 'canción' : 'cancións'}</p></header>
     {songs.map(({ song, key }, index) => {
       const shownKey = key || song.originalKey

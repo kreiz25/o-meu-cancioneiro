@@ -57,26 +57,7 @@ export default function Performance({ song, keyOverride, queue, settings, onSett
   }, [])
   const maxColumns = autoZoom && lineWidth > 0 ? Math.max(8, Math.floor(lineWidth / (settings.fontSize * 0.62)) - 2) : Infinity
   const preparePrint = () => {
-    const element = sheet.current
-    const rows = [...(element?.querySelectorAll<HTMLElement>('.chord-line-row') ?? [])]
-    const blankRows = element?.querySelectorAll('.blank-chord-line').length ?? 0
-    const sections = element?.querySelectorAll('.performance-section').length ?? 0
-    let widestLine = 1
-    for (const row of rows) {
-      const lyric = row.querySelector('.performance-lyric')?.textContent ?? ''
-      widestLine = Math.max(widestLine, Array.from(lyric).length)
-      for (const chord of row.querySelectorAll<HTMLElement>('.aligned-chord')) {
-        const position = Number.parseFloat(chord.style.left) || 0
-        widestLine = Math.max(widestLine, position + Array.from(chord.textContent ?? '').length)
-      }
-    }
-    const lineCount = Math.max(1, rows.length)
-    const pageHeight = (297 - 16) * 2.835 * 0.95
-    const heightFit = (pages: number) => Math.max(5, (pages * pageHeight - 52 - sections * 13 - blankRows * 10 - lineCount * 2) / (lineCount * 1.77))
-    const widthFit = (210 - 16) * 2.835 * 0.9 / (widestLine * 0.62)
-    const onePageSize = Math.min(28, widthFit, heightFit(1))
-    const pageFit = onePageSize >= 9 ? onePageSize : Math.min(28, widthFit, heightFit(2))
-    setPrintFontSize(Math.max(5, pageFit))
+    setPrintFontSize(calculatePrintFontSize(sheet.current))
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => window.print()))
   }
 
@@ -87,6 +68,27 @@ export default function Performance({ song, keyOverride, queue, settings, onSett
     </article></div>
     {queue && queue.length > 1 && <footer className="performance-queue"><button className="secondary-button" disabled={index <= 0} onClick={() => changeIndex(index - 1)}><ChevronLeft size={16}/> Anterior</button><span>{Math.max(0, index + 1)} / {queue.length}</span><button className="secondary-button" disabled={index >= queue.length - 1} onClick={() => changeIndex(index + 1)}>Seguinte <ChevronRight size={16}/></button></footer>}
   </div>
+}
+
+export function calculatePrintFontSize(element: HTMLElement | null): number {
+  const rows = [...(element?.querySelectorAll<HTMLElement>('.chord-line-row') ?? [])]
+  const blankRows = element?.querySelectorAll('.blank-chord-line').length ?? 0
+  const sections = element?.querySelectorAll('.performance-section').length ?? 0
+  let widestLine = 1
+  for (const row of rows) {
+    const lyric = row.querySelector('.performance-lyric')?.textContent ?? ''
+    widestLine = Math.max(widestLine, Array.from(lyric).length)
+    for (const chord of row.querySelectorAll<HTMLElement>('.aligned-chord')) {
+      const position = Number.parseFloat(chord.style.left) || 0
+      widestLine = Math.max(widestLine, position + Array.from(chord.textContent ?? '').length)
+    }
+  }
+  const lineCount = Math.max(1, rows.length)
+  const pageHeight = (297 - 16) * 2.835 * 0.95
+  const heightFit = (pages: number) => Math.max(5, (pages * pageHeight - 52 - sections * 13 - blankRows * 10 - lineCount * 2) / (lineCount * 1.77))
+  const widthFit = (210 - 16) * 2.835 * 0.9 / (widestLine * 0.62)
+  const onePageSize = Math.min(28, widthFit, heightFit(1))
+  return Math.max(5, onePageSize >= 9 ? onePageSize : Math.min(28, widthFit, heightFit(2)))
 }
 
 export function ChordLine({ line, size, offset, flatStyle, maxColumns }: { line: SongLine; size: number; offset: number; flatStyle?: boolean; maxColumns: number }) {
